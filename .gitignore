@@ -11,7 +11,7 @@ node/package-lock.json
 php/vendor/
 php/composer.lock
 
-# Anything left behind by a failed/interrupted run.sh (a clean run
-# always deletes its own temp files itself, via `mktemp -d` + a trap)
-*.dxn.tmp
-*.dxnb.tmp
+# run.sh's own working directory -- each run's .dxn/.dxnb artifacts,
+# recreated (and the previous run's contents cleared) at the start of
+# every invocation, never deleted at the end.
+artifacts/

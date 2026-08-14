@@ -9,6 +9,18 @@
 # role = start | relay | finish -- see README.md for exactly what each
 # one reads/writes/compares.
 
+defmodule Widget do
+  @moduledoc """
+  The one schema-backed struct `data/schema.dxns` declares (`Widget`),
+  materialized to a real Elixir struct here rather than left as the
+  generic field map every language falls back to without a registered
+  materializer -- see `data/schema.dxns`'s own comment for why every
+  language runner registers the equivalent pair (struct module +
+  materializer) for its own native struct/class.
+  """
+  defstruct [:id, :label, :tags, :rating, :note]
+end
+
 defmodule Runner do
   def read!(path), do: File.read!(path)
 
@@ -20,13 +32,27 @@ defmodule Runner do
     case Dextrin.decode(read!(schema_path)) do
       {:ok, doc} ->
         case Dextrin.Schema.compile(doc, Dextrin.Registry.new()) do
-          {:ok, registry} -> registry
+          {:ok, registry} -> register_widget(registry)
           {:error, err} -> fail("failed to compile schema #{schema_path}: #{inspect(err)}")
         end
 
       {:error, err} ->
         fail("failed to decode schema #{schema_path}: #{inspect(err)}")
     end
+  end
+
+  defp register_widget(registry) do
+    registry
+    |> Dextrin.Registry.put_struct_module("Widget", Widget)
+    |> Dextrin.Registry.put_struct_materializer("Widget", fn %{
+                                                                id: id,
+                                                                label: label,
+                                                                tags: tags,
+                                                                rating: rating,
+                                                                note: note
+                                                              } ->
+      {:ok, %Widget{id: id, label: label, tags: tags, rating: rating, note: note}}
+    end)
   end
 
   def decode_text!(path, registry) do
@@ -129,8 +155,6 @@ case role do
   "relay" ->
     v1 = Runner.decode_text!(opts[:in_dxn], registry)
     v2 = Runner.decode_binary!(opts[:in_dxnb], registry)
-    File.rm!(opts[:in_dxn])
-    File.rm!(opts[:in_dxnb])
     Runner.assert_equal!(v1, v2, "relay")
     Runner.pretty_print("relay", v1)
     Runner.write!(opts[:out_dxn], Runner.encode_text!(v1, registry))
@@ -139,8 +163,6 @@ case role do
   "finish" ->
     v1 = Runner.decode_text!(opts[:in_dxn], registry)
     v2 = Runner.decode_binary!(opts[:in_dxnb], registry)
-    File.rm!(opts[:in_dxn])
-    File.rm!(opts[:in_dxnb])
     Runner.assert_equal!(v1, v2, "finish")
     Runner.pretty_print("finish", v1)
 
@@ -152,7 +174,6 @@ case role do
     Runner.assert_equal!(original_value, final_value, "finish (original vs. final)")
 
     IO.puts("ROUND TRIP OK (elixir/dextrin, finish)")
-    File.rm!(opts[:final_dxn])
 
   other ->
     Runner.fail("unknown role: #{other}")

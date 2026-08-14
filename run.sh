@@ -14,9 +14,13 @@ for arg in "$@"; do
   [ "$arg" = "--setup" ] && SETUP=1
 done
 
-TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
-trap cleanup EXIT
+ARTIFACTS="$ROOT/artifacts"
+# Cleared here, at the *start* of a run, not on exit -- so a run's own
+# temp files (and a failed run's partial ones) stick around afterward
+# for inspection, and only get swept away once the next run begins.
+rm -rf "$ARTIFACTS"
+mkdir -p "$ARTIFACTS"
+TMP="$ARTIFACTS"
 
 run_elixir() { (cd "$ROOT/elixir" && mix run scripts/run.exs -- "$@"); }
 run_node()   { (cd "$ROOT/node" && node run.mjs "$@"); }
@@ -59,7 +63,7 @@ echo "== [$start_name] start: read schema + data/all-types.dxn, pretty-print, wr
   --out-dxnb "$TMP/a.dxnb"
 
 echo
-echo "== [$relay_name] relay: read tempA.dxn + tempA.dxnb, delete them, compare, pretty-print, write tempB.dxn + tempB.dxnb =="
+echo "== [$relay_name] relay: read tempA.dxn + tempA.dxnb, compare, pretty-print, write tempB.dxn + tempB.dxnb =="
 "$relay_cmd" relay \
   --schema "$SCHEMA" \
   --in-dxn "$TMP/a.dxn" \
@@ -68,7 +72,7 @@ echo "== [$relay_name] relay: read tempA.dxn + tempA.dxnb, delete them, compare,
   --out-dxnb "$TMP/b.dxnb"
 
 echo
-echo "== [$finish_name] finish: read tempB.dxn + tempB.dxnb, delete them, compare, pretty-print, write final.dxn, compare to original, delete final.dxn =="
+echo "== [$finish_name] finish: read tempB.dxn + tempB.dxnb, compare, pretty-print, write final.dxn, compare to original =="
 "$finish_cmd" finish \
   --schema "$SCHEMA" \
   --in-dxn "$TMP/b.dxn" \
@@ -78,3 +82,4 @@ echo "== [$finish_name] finish: read tempB.dxn + tempB.dxnb, delete them, compar
 
 echo
 echo "All steps completed successfully ($start_name -> $relay_name -> $finish_name) -- round trip verified across dextrin, node-dextrin, and php-dextrin."
+echo "Artifacts from this run are kept in $ARTIFACTS -- the next run clears them first."

@@ -3,14 +3,20 @@
 # validation -- not just opaque structs. Rating is a named type (a
 # refine over :float) referenced from Widget's own fields.
 #
-# Note: once a struct name is schema-registered, decoding it
-# materializes to a plain field map (no materializer registered here),
-# per every implementation's own documented default -- the %Widget{...}
-# tag itself is normalized away on the very first decode, and every
-# later re-encode of that materialized value naturally becomes a bare
-# %{...} map instead. This is expected: the round trip still verifies
-# the *decoded value* survives unchanged end to end, which is exactly
-# what schema materialization is supposed to preserve.
+# Note: every language runner registers *both* a struct module and a
+# materializer for "Widget" (`elixir/scripts/run.exs`,
+# `php/run.php`, `node/run.mjs`), so `a_widget`/`a_positional_widget`/
+# `a_second_widget` decode to that language's own real struct/class
+# instance everywhere, not a generic field map. Registering only the
+# materializer half (tried and reverted at different points for both
+# php and node -- see each runner's own comment) doesn't survive a
+# round trip: without a registered module, encode has nothing to
+# recognize the materialized value by, so the next hop re-encodes it
+# as an ordinary map instead of `%Widget{...}` -- and since `run.sh`
+# randomizes which language plays which pipeline role, any one of the
+# three has to be able to decode a `%Widget{...}` that either of the
+# *other* two produced. Both halves registered, in all three, is what
+# makes that hold regardless of role order.
 %{
   Rating: {:refine :float %{min: 0.0, max: 5.0}}
 

@@ -36,18 +36,24 @@ orderings over time rather than just one fixed pairing.
    (for a human skimming the run's output), and encodes that same
    decoded value into a fresh temporary `.dxn` and `.dxnb` file.
 2. **`relay`** reads the schema and *both* temp files the previous
-   step wrote, decodes each, **deletes both temp files**, and asserts
-   the two decoded values are structurally equal to each other
-   (order of map/struct keys doesn't matter — this is a logical
-   equality check, not a byte-for-byte one). It pretty-prints the
-   result, then encodes it into a *new* pair of temp `.dxn`/`.dxnb`
-   files for the next step.
-3. **`finish`** does the same read/delete/compare/pretty-print as
-   `relay`, then encodes the result into one final temporary `.dxn`
-   file, decodes *that* alongside the *original* `data/all-types.dxn`
-   (both through the same schema), asserts those two are also
-   structurally equal, reports `ROUND TRIP OK`, and deletes the final
-   temp file.
+   step wrote, decodes each, and asserts the two decoded values are
+   structurally equal to each other (order of map/struct keys doesn't
+   matter — this is a logical equality check, not a byte-for-byte
+   one). It pretty-prints the result, then encodes it into a *new*
+   pair of temp `.dxn`/`.dxnb` files for the next step.
+3. **`finish`** does the same read/compare/pretty-print as `relay`,
+   then encodes the result into one final temporary `.dxn` file,
+   decodes *that* alongside the *original* `data/all-types.dxn` (both
+   through the same schema), asserts those two are also structurally
+   equal, and reports `ROUND TRIP OK`.
+
+None of the three roles deletes anything — every `.dxn`/`.dxnb` file
+this pipeline produces (`artifacts/a.dxn`, `a.dxnb`, `b.dxn`, `b.dxnb`,
+`final.dxn`) is left on disk afterward, for inspection alongside each
+step's own pretty-printed console output. `artifacts/` is only ever
+cleared at the *start* of the next `./run.sh` invocation, not at the
+end of the current one — so a run's artifacts (including a failed
+run's partial ones) survive until you run it again.
 
 Every comparison in this pipeline is **within one language** — Elixir
 never has to compare its own decoded value against Node's or PHP's
@@ -82,6 +88,7 @@ data/
 elixir/               # dextrin's own role runner (mix project, path dep on ../../dextrin)
 node/                  # node-dextrin's own role runner (path dep on ../../node-dextrin)
 php/                   # php-dextrin's own role runner (path dep on ../../php-dextrin)
+artifacts/             # gitignored -- last run's .dxn/.dxnb files, recreated by run.sh
 run.sh                 # orchestrator -- randomizes role order, wires the three together
 ```
 
