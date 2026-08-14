@@ -21,7 +21,49 @@ require __DIR__ . '/vendor/autoload.php';
 use JOetjen\Dextrin\Dextrin;
 use JOetjen\Dextrin\Registry;
 use JOetjen\Dextrin\Schema;
+use JOetjen\Dextrin\Value\DXNList;
 use JOetjen\Dextrin\Value\Equality;
+
+/**
+ * The one schema-backed struct data/schema.dxns declares (`Widget`),
+ * materialized to a real PHP object here -- see compileSchema()'s own
+ * comment for why this now matches the elixir/node runners instead of
+ * falling back to a generic associative array.
+ *
+ * Properties are deliberately *not* `readonly`: every `Dextrin::encode()`
+ * call re-validates the whole tree by default (`validate: true`), and
+ * Schema\Validator::rebuildChecked() writes the (possibly-coerced)
+ * checked fields back onto a clone via direct property assignment --
+ * see that method's own docblock (src/Schema/Validator.php) for why a
+ * `readonly` property makes that throw, a PHP-specific constraint the
+ * elixir/node ports don't share.
+ *
+ * `tags` is typed `DXNList`, not a native `array`, for the same
+ * reason: `{:list-of :keyword}` coercion/validation normalizes a
+ * `list`-typed field to this library's own canonical `DXNList` value
+ * (not a bare array) before rebuildChecked() writes it back -- typing
+ * the property `array` would make that same encode-time re-validation
+ * throw a type error instead.
+ *
+ * `note` stays nullable-with-a-default rather than required: every
+ * `a_widget`/`a_positional_widget`/`a_second_widget` instance in
+ * data/all-types.dxn happens to populate it, so this doesn't hit
+ * Validator::resolveField()'s separate "optional field present but
+ * null fails its type check" gap -- but a future fixture value that
+ * omits `note` entirely would need the property to stay genuinely
+ * unset (not assigned null) for encode-time re-validation to pass.
+ */
+final class Widget
+{
+    public function __construct(
+        public int $id,
+        public string $label,
+        public DXNList $tags,
+        public float $rating,
+        public ?string $note,
+    ) {
+    }
+}
 
 function fail(string $message): never
 {
@@ -59,29 +101,28 @@ function parseArgs(array $argv): array
 function compileSchema(string $schemaPath): Registry
 {
     $doc = Dextrin::decode(readFileContents($schemaPath));
-    // Deliberately no putStructModule()/putStructMaterializer() here:
-    // the unmodified default (a bare associative array keyed by field
-    // name) is exactly the same materialization every language in
-    // this pipeline falls back to when no custom materializer is
-    // registered -- Elixir's own `materialize_result(resolved, nil)`
-    // and node-dextrin's `Validator.materialize` with no materializer
-    // both produce the equivalent plain string-keyed map. A custom
-    // PHP-only materializer (an earlier version of this file built a
-    // `Widget` class instance instead) breaks that cross-language
-    // symmetry: once the value passes through any other language's
-    // struct-name-only re-encode, it comes back as a bare map with no
-    // way to regain "Widget" identity, so a later comparison against
-    // this materializer's own object shape can never match. Also,
-    // registering putStructModule() would make Dextrin::encode()'s
-    // automatic whole-tree validation (default validate: true)
-    // re-check every registered instance's fields against the schema
-    // on the way *out* too -- and a PHP object property has no clean
-    // way to represent "field absent" the way array_key_exists() can,
-    // so an optional field's `null` (present, just unset) would fail
-    // that re-check even though it's valid. Without a registered
-    // module, the encoder falls back to naming the struct after its
-    // own short class name instead, which nothing here relies on.
-    return Schema::compile($doc, new Registry());
+    // putStructModule() *and* putStructMaterializer() together, not
+    // just the materializer alone: registering only the materializer
+    // (an earlier version of this file did exactly that) meant
+    // Dextrin::encode() had no registered class to recognize on the
+    // way back out, so it fell back to naming the re-encoded struct
+    // after some other, unrelated rule instead of "Widget" -- losing
+    // the wire tag on the very next hop regardless of which language
+    // handled it. With both registered, encode recognizes a `Widget`
+    // instance directly and re-encodes it as `%Widget{...}` again, so
+    // the tag survives every hop -- required here since elixir's and
+    // node's own runners register the equivalent pair for their own
+    // native struct/class too (`run.sh` randomizes which language
+    // plays which role, so any one of the three must be able to
+    // decode a `%Widget{...}` that any of the *other* two produced).
+    $registry = (new Registry())
+        ->putStructModule('Widget', Widget::class)
+        ->putStructMaterializer(
+            'Widget',
+            fn (array $f) => new Widget($f['id'], $f['label'], $f['tags'], $f['rating'], $f['note']),
+        );
+
+    return Schema::compile($doc, $registry);
 }
 
 function prettyPrint(string $label, mixed $value): void
@@ -122,8 +163,6 @@ switch ($role) {
     case 'finish':
         $v1 = Dextrin::decode(readFileContents($opts['in-dxn']), $registry);
         $v2 = Dextrin::decodeBinary(readFileContents($opts['in-dxnb']), $registry);
-        unlink($opts['in-dxn']);
-        unlink($opts['in-dxnb']);
         assertEqual($v1, $v2, $role);
         prettyPrint($role, $v1);
 
@@ -139,7 +178,6 @@ switch ($role) {
             assertEqual($originalValue, $finalValue, 'finish (original vs. final)');
 
             echo "ROUND TRIP OK (php/dextrin, finish)\n";
-            unlink($opts['final-dxn']);
         }
         break;
 

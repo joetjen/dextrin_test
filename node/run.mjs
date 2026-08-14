@@ -13,9 +13,25 @@
  * one reads/writes/compares.
  */
 
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { inspect } from 'node:util';
 import { decode, encode, decodeBinary, encodeBinary, Registry, Schema, dxnEquals } from 'dextrin';
+
+/**
+ * The one schema-backed struct data/schema.dxns declares (`Widget`),
+ * materialized to a real class instance here -- see compileSchema()'s
+ * own comment for why this now matches the elixir/php runners instead
+ * of falling back to a plain Map.
+ */
+class Widget {
+  constructor(id, label, tags, rating, note) {
+    this.id = id;
+    this.label = label;
+    this.tags = tags;
+    this.rating = rating;
+    this.note = note;
+  }
+}
 
 function fail(message) {
   console.error(message);
@@ -41,18 +57,24 @@ function parseArgs(argv) {
 function compileSchema(schemaPath) {
   const doc = decode(readFileSync(schemaPath, 'utf8'));
   const registry = Schema.compile(doc, new Registry());
-  // Materialize to a native Map, not the default plain object: a DXN
-  // `map` already decodes as a `Map` everywhere else in this library,
-  // and only `Map`/registered-class instances are re-encodable by
-  // Printer/Encoder without further registration -- a plain object
-  // (the default when no materializer is registered) has no DXN
-  // representation Printer/Encoder recognizes, so re-encoding a
-  // schema-materialized value straight back out would otherwise throw.
-  // Elixir's and PHP's own defaults already materialize to their
-  // language's native map type (a plain %{} map / a bare array), so
-  // this keeps all three runners symmetric rather than papering over
-  // a JS-specific gap with special-case handling elsewhere.
-  return registry.putStructMaterializer('Widget', (resolved) => new Map(Object.entries(resolved)));
+  // putStructModule() *and* putStructMaterializer() together, not
+  // just the materializer alone (an earlier version of this file
+  // registered only a materializer producing a plain Map): without a
+  // registered class, Printer/Encoder have nothing to recognize a
+  // decoded value by on the way back out, so a materialized value's
+  // struct identity wouldn't survive a re-encode. With both
+  // registered, encode recognizes a `Widget` instance directly and
+  // re-encodes it as `%Widget{...}` again -- required here since
+  // elixir's and php's own runners register the equivalent pair for
+  // their own native struct/class too (`run.sh` randomizes which
+  // language plays which role, so any one of the three must be able
+  // to decode a `%Widget{...}` that either of the *other* two produced).
+  return registry
+    .putStructModule('Widget', Widget)
+    .putStructMaterializer(
+      'Widget',
+      (f) => new Widget(f.id, f.label, f.tags, f.rating, f.note),
+    );
 }
 
 function prettyPrint(label, value) {
@@ -84,8 +106,6 @@ switch (role) {
   case 'relay': {
     const v1 = decode(readFileSync(opts['in-dxn'], 'utf8'), { registry });
     const v2 = decodeBinary(readFileSync(opts['in-dxnb']), { registry });
-    unlinkSync(opts['in-dxn']);
-    unlinkSync(opts['in-dxnb']);
     assertEqual(v1, v2, 'relay');
     prettyPrint('relay', v1);
     writeFileSync(opts['out-dxn'], encode(v1, { registry, pretty: true }));
@@ -96,8 +116,6 @@ switch (role) {
   case 'finish': {
     const v1 = decode(readFileSync(opts['in-dxn'], 'utf8'), { registry });
     const v2 = decodeBinary(readFileSync(opts['in-dxnb']), { registry });
-    unlinkSync(opts['in-dxn']);
-    unlinkSync(opts['in-dxnb']);
     assertEqual(v1, v2, 'finish');
     prettyPrint('finish', v1);
 
@@ -109,7 +127,6 @@ switch (role) {
     assertEqual(originalValue, finalValue, 'finish (original vs. final)');
 
     console.log('ROUND TRIP OK (node/dextrin, finish)');
-    unlinkSync(opts['final-dxn']);
     break;
   }
 
