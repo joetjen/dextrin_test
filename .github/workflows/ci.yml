@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MIX_ENV: test
+
+jobs:
+  round-trip:
+    name: Cross-language round trip
+    runs-on: ubuntu-latest
+    steps:
+      # Each of the three runners depends on its sibling library via a
+      # local path dependency (`../../dextrin`, `../../node-dextrin`,
+      # `../../php-dextrin`, relative to elixir/, node/, php/ under
+      # this repo) -- so all four repos need to land as siblings under
+      # one workspace, at develop's tip, matching what a local
+      # checkout looks like.
+      - name: Check out dextrin_test
+        uses: actions/checkout@v4
+        with:
+          path: dextrin_test
+
+      - name: Check out dextrin (Elixir)
+        uses: actions/checkout@v4
+        with:
+          repository: joetjen/dextrin
+          ref: develop
+          path: dextrin
+
+      - name: Check out node-dextrin
+        uses: actions/checkout@v4
+        with:
+          repository: joetjen/node-dextrin
+          ref: develop
+          path: node-dextrin
+
+      - name: Check out php-dextrin
+        uses: actions/checkout@v4
+        with:
+          repository: joetjen/php-dextrin
+          ref: develop
+          path: php-dextrin
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          elixir-version: "1.19.4-otp-28"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bcmath, mbstring
+          coverage: none
+
+      # `--setup` installs deps *and* runs the pipeline once -- so this
+      # doubles as run 1 of the loop below.
+      - name: Install dependencies and run once
+        working-directory: dextrin_test
+        run: ./run.sh --setup
+
+      # `run.sh` randomizes which language plays which of the three
+      # roles on every invocation -- one run only exercises one of the
+      # six possible orderings, so repeat it to get a spread without
+      # making every push wait for all six every time.
+      - name: Run the round trip five more times, exercising other role orderings
+        working-directory: dextrin_test
+        run: |
+          for i in 2 3 4 5 6; do
+            echo "::group::run $i"
+            ./run.sh
+            echo "::endgroup::"
+          done

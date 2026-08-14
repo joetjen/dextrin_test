@@ -1,0 +1,26 @@
+# A small schema, compiled by every language runner before it reads
+# all-types.dxn, so the round trip also exercises schema-backed struct
+# validation -- not just opaque structs. Rating is a named type (a
+# refine over :float) referenced from Widget's own fields.
+#
+# Note: once a struct name is schema-registered, decoding it
+# materializes to a plain field map (no materializer registered here),
+# per every implementation's own documented default -- the %Widget{...}
+# tag itself is normalized away on the very first decode, and every
+# later re-encode of that materialized value naturally becomes a bare
+# %{...} map instead. This is expected: the round trip still verifies
+# the *decoded value* survives unchanged end to end, which is exactly
+# what schema materialization is supposed to preserve.
+%{
+  Rating: {:refine :float %{min: 0.0, max: 5.0}}
+
+  Widget: %schema{
+    fields: @ordered %{
+      id:     :integer
+      label:  :string
+      tags:   {:list-of :keyword}
+      rating: Rating
+      note?:  :string
+    }
+  }
+}

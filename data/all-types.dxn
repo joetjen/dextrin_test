@@ -1,0 +1,69 @@
+@dxn "1.0"
+%{
+  a_nil:               nil
+  a_true:               true
+  a_false:              false
+
+  an_integer:           42
+  a_negative_integer:   -17
+  a_bignum:             123456789012345678901234567890
+  a_negative_bignum:    -123456789012345678901234567890
+
+  a_float:              3.14
+  a_negative_float:     -2.5
+  a_float_with_exponent: 6.02e23
+  not_a_number:         NaN
+  an_infinity:          Infinity
+  a_negative_infinity:  -Infinity
+
+  a_decimal:            19.99M
+  a_negative_decimal:   -0.5M
+
+  a_rational:           22/7
+
+  a_string:             "hello, \"world\"\nsecond line"
+  an_empty_string:      ""
+
+  a_char:               ?a
+  a_space_char:         ?s
+
+  a_symbol:             some-symbol
+  a_keyword:            :some-keyword
+
+  a_list:               [1 2 3 "four" :five]
+  an_empty_list:        []
+
+  a_tuple:               {1 "two" :three}
+
+  a_nested_map:          %{x: 1, y: 2}
+
+  an_ordered_map:        @ordered %{b: 2, a: 1, c: 3}
+
+  a_set:                 @{:red :green :blue}
+  a_sorted_set:          @sorted-set @{3 1 2}
+
+  an_array:              @array[1 2 3]
+
+  a_widget:               %Widget{
+                             id:     1
+                             label:  "gadget"
+                             tags:   [:electronics :gizmo]
+                             rating: 4.5
+                             note:   "handle with care"
+                           }
+  a_positional_widget:    %Widget[2, "gizmo", [:tool], 3.0, "spare part"]
+  a_second_widget:        %Widget{id: 3, label: "sprocket", tags: [:hardware], rating: 2.0, note: "backup unit"}
+
+  a_date:                 ~D[2024-06-01]
+  a_time:                 ~T[13:45:00.123456]
+  a_timestamp:             ~U[2024-01-01 00:00:00Z]
+  a_datetime:              @datetime "2024-06-01T14:30:00+02:00"
+  a_duration:              @duration "P1Y2M3DT4H5M6S"
+
+  a_uuid:                  @uuid "550e8400-e29b-41d4-a716-446655440000"
+  a_uri:                   @uri "https://example.com/path?query=1"
+  some_bytes:              @bytes "aGVsbG8gd29ybGQ="
+  a_regex:                 ~r/^[a-z0-9_]+$/im
+
+  a_custom_tag:            @my-app/widget-code "XJ-9"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "dextrin-test-node",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-language round-trip test runner (node-dextrin's role) -- never published.",
+  "dependencies": {
+    "dextrin": "file:../../node-dextrin"
+  }
+}

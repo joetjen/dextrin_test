@@ -1,0 +1,16 @@
+{
+  "name": "joetjen/dextrin-test-php",
+  "description": "Cross-language round-trip test runner (php-dextrin's role) -- never published.",
+  "type": "project",
+  "private": true,
+  "license": "proprietary",
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "repositories": [
+    {"type": "path", "url": "../../php-dextrin"}
+  ],
+  "require": {
+    "php": "^8.2",
+    "joetjen/dextrin": "*"
+  }
+}
