@@ -56,7 +56,7 @@ jobs:
         uses: erlef/setup-beam@v1
         with:
           otp-version: "28"
-          elixir-version: "1.19.4-otp-28"
+          elixir-version: "1.19.5-otp-28"
 
       - name: Set up Node
         uses: actions/setup-node@v4

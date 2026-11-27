@@ -15,3 +15,6 @@ php/composer.lock
 # recreated (and the previous run's contents cleared) at the start of
 # every invocation, never deleted at the end.
 artifacts/
+
+# Libraries do not check in their lock file.
+/elixir/mix.lock

@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: "mix"
+    directory: "elixir"
+    schedule:
+      interval: "monthly"
+
+  - package-ecosystem: "npm"
+    directory: "node"
+    schedule:
+      interval: "monthly"
+
+  - package-ecosystem: "composer"
+    directory: "php"
+    schedule:
+      interval: "monthly"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
